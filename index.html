@@ -1,0 +1,1628 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>نظام إدارة عيادات القلب والأوعية الدموية المتكامل</title>
+    
+    <!-- CSS frameworks -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        :root { 
+            --primary-color: #dc3545; 
+            --sidebar-width: 250px; 
+            --bg-light: #fff5f5; 
+        }
+        body { 
+            background-color: var(--bg-light); 
+            font-family: 'Cairo', sans-serif; 
+            overflow-x: hidden;
+        }
+
+        .sidebar { 
+            width: var(--sidebar-width); 
+            height: 100vh; 
+            position: fixed; 
+            top: 0; 
+            right: 0; 
+            background-color: #212529; 
+            color: #fff; 
+            padding-top: 20px; 
+            z-index: 1040; 
+            transition: all 0.3s ease-in-out;
+            overflow-y: auto;
+        }
+        .sidebar .nav-link { 
+            color: #adb5bd; 
+            padding: 12px 18px; 
+            font-weight: 600; 
+            border-radius: 8px; 
+            margin: 4px 12px; 
+            display: flex; 
+            align-items: center; 
+            gap: 10px; 
+            font-size: 14px; 
+        }
+        .sidebar .nav-link:hover, .sidebar .nav-link.active { 
+            color: #fff; 
+            background-color: var(--primary-color); 
+        }
+
+        .main-content { 
+            margin-right: var(--sidebar-width); 
+            padding: 20px; 
+            transition: all 0.3s ease-in-out;
+        }
+
+        @media (max-width: 991.98px) {
+            .sidebar { transform: translateX(100%); }
+            .sidebar.show-sidebar { transform: translateX(0); }
+            .main-content { margin-right: 0 !important; padding: 15px; }
+            .tablet-toggle-btn { display: inline-block !important; }
+        }
+
+        .tablet-toggle-btn { display: none; }
+        .card { border: none; border-radius: 14px; box-shadow: 0 4px 15px rgba(220, 53, 69, 0.05); }
+        .hidden { display: none !important; }
+
+        .prescription-paper { 
+            border: 2px solid #842029; 
+            padding: 25px; 
+            background: #fff; 
+            min-height: 580px; 
+            position: relative; 
+            overflow: hidden; 
+        }
+        .rx-watermark { 
+            position: absolute; 
+            top: 50%; left: 50%; 
+            transform: translate(-50%, -50%); 
+            width: 50%; opacity: 0.06; pointer-events: none; z-index: 1; 
+        }
+        .patient-row { cursor: pointer; transition: all 0.2s; }
+        .patient-row:hover { background-color: #f8d7da; }
+
+        .sidebar-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.5); z-index: 1030; display: none;
+        }
+        .sidebar-overlay.active { display: block; }
+
+        @media print {
+            .no-print, .sidebar, .btn, input, select, textarea, .sidebar-overlay, .tablet-toggle-btn { display: none !important; }
+            .main-content { margin-right: 0 !important; padding: 0 !important; }
+            .card { box-shadow: none !important; border: none !important; }
+            .prescription-paper { border: 2px solid #842029 !important; width: 100% !important; padding: 25px !important; background: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .rx-watermark { opacity: 0.08 !important; display: block !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="sidebar-overlay" class="sidebar-overlay" onclick="toggleTabletSidebar()"></div>
+
+    <!-- 1. تسجيل الدخول -->
+    <div id="login-section" class="container d-flex align-items-center justify-content-center" style="min-height: 100vh;">
+        <div class="card p-4 text-center shadow-sm" style="width: 100%; max-width: 400px;">
+            <div class="mb-3 text-danger"><i class="fa-solid fa-heart-pulse fa-3x"></i></div>
+            <h4 class="fw-bold text-dark mb-1">عيادات القلب والأوعية الدموية</h4>
+            <p class="text-muted small mb-4">نظام إدارة ومتابعة مرضى القلب</p>
+            <div id="login-error" class="alert alert-danger py-2 small hidden"></div>
+            <div class="mb-3 text-start">
+                <label class="small fw-bold">اسم المستخدم</label>
+                <input type="text" id="username" class="form-control form-control-lg fs-6" placeholder="اسم المستخدم">
+            </div>
+            <div class="mb-4 text-start">
+                <label class="small fw-bold">كلمة المرور</label>
+                <input type="password" id="password" class="form-control form-control-lg fs-6" placeholder="••••••••">
+            </div>
+            <button onclick="handleLogin()" class="btn btn-danger w-100 py-2 fw-bold fs-6">تسجيل الدخول</button>
+        </div>
+    </div>
+
+    <!-- 2. النظام الرئيسي -->
+    <div id="app-container" class="hidden">
+        
+        <div class="sidebar no-print" id="app-sidebar">
+            <div class="px-3 mb-4 text-center position-relative">
+                <i class="fa-solid fa-heart text-danger fs-3 mb-1"></i>
+                <h6 class="fw-bold m-0 text-white sidebar-clinic-title" id="sidebar-clinic-name">عيادة القلب</h6>
+                <small class="fs-7 text-light" id="user-role-badge">Admin</small>
+            </div>
+            <nav class="nav flex-column">
+                <a class="nav-link active nav-sec-queue" href="#" onclick="switchTab('dashboard', this)"><i class="fa-solid fa-chart-line"></i> طابور الانتظار</a>
+                <a class="nav-link nav-sec-archive" href="#" onclick="switchTab('archive', this)"><i class="fa-solid fa-box-archive"></i> أرشيف الكشوفات</a>
+                <a class="nav-link nav-sec-patients" href="#" onclick="switchTab('patients', this)"><i class="fa-solid fa-users"></i> ملفات المرضى والعلامات الحيوية</a>
+                <a class="nav-link nav-sec-appointments" href="#" onclick="switchTab('appointments', this)"><i class="fa-solid fa-calendar-check"></i> المواعيد والحجوزات</a>
+                <a class="nav-link nav-sec-finance" href="#" onclick="switchTab('finance', this)"><i class="fa-solid fa-file-invoice-dollar"></i> الحسابات والمالية</a>
+                <a class="nav-link nav-sec-rx" href="#" onclick="switchTab('prescription', this)"><i class="fa-solid fa-file-prescription"></i> الروشتة الطبية</a>
+                <a class="nav-link nav-sec-settings" href="#" onclick="switchTab('settings', this)"><i class="fa-solid fa-sliders"></i> الإعدادات والأعراض والفحوصات</a>
+                
+                <a class="nav-link master-admin-only nav-sec-clinics hidden" href="#" onclick="switchTab('clinics', this)"><i class="fa-solid fa-shield-halved me-1"></i> إدارة العيادات والاشتراكات</a>
+                <a class="nav-link doctor-only nav-sec-doc-staff hidden" href="#" onclick="switchTab('doc-staff', this)"><i class="fa-solid fa-users-gear me-1"></i> موظفي عيادتي</a>
+
+                <a class="nav-link text-warning mt-4" href="#" onclick="logout()"><i class="fa-solid fa-right-from-bracket"></i> خروج</a>
+            </nav>
+        </div>
+
+        <div class="main-content">
+            <div class="d-flex justify-content-between align-items-center mb-4 bg-white p-3 rounded-3 shadow-sm no-print">
+                <div class="d-flex align-items-center gap-3">
+                    <button class="btn btn-outline-danger tablet-toggle-btn" onclick="toggleTabletSidebar()">
+                        <i class="fa-solid fa-bars fs-5"></i>
+                    </button>
+                    <div>
+                        <h5 class="m-0 fw-bold">مرحباً، <span id="current-user-name" class="text-danger">--</span> <span class="badge bg-secondary fs-7" id="current-clinic-badge">--</span></h5>
+                        <small class="text-muted d-none d-sm-inline">نظام إدارة عيادات القلب | التاريخ: <strong class="text-dark" id="system-today-date">--</strong></small>
+                    </div>
+                </div>
+                <button onclick="window.print()" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-print me-1"></i> طباعة</button>
+            </div>
+
+            <!-- TAB 1: الطابور واليومية -->
+            <div id="tab-dashboard" class="tab-content">
+                <div class="row">
+                    <div class="col-lg-4 col-md-12 mb-3">
+                        <div class="card p-3">
+                            <h6 class="fw-bold mb-3 text-danger"><i class="fa-solid fa-user-plus me-1"></i> تسجيل مريض بطابور اليوم</h6>
+                            <input type="hidden" id="edit-queue-id" value="">
+                            <div class="mb-2"><label class="small fw-bold">اسم المريض</label><input type="text" id="p-name" class="form-control form-control-sm"></div>
+                            <div class="row mb-2">
+                                <div class="col-6"><label class="small fw-bold">العمر</label><input type="number" id="p-age" class="form-control form-control-sm"></div>
+                                <div class="col-6"><label class="small fw-bold">الهاتف</label><input type="text" id="p-phone" class="form-control form-control-sm"></div>
+                            </div>
+                            <div class="mb-2">
+                                <label class="small fw-bold">نوع الكشف / الفحص</label>
+                                <select id="p-service-select" class="form-select form-select-sm" onchange="autoFillPrice()"></select>
+                            </div>
+                            <div class="row mb-2">
+                                <div class="col-6"><label class="small fw-bold">المطلوب</label><input type="number" id="p-total" class="form-control form-control-sm"></div>
+                                <div class="col-6"><label class="small fw-bold">المدفوع</label><input type="number" id="p-paid" class="form-control form-control-sm"></div>
+                            </div>
+                            <button onclick="savePatientToQueue()" id="save-p-btn" class="btn btn-danger btn-sm fw-bold w-100 mt-2 py-2">إضافة لطابور اليوم</button>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-8 col-md-12 mb-3">
+                        <div class="card p-3 h-100">
+                            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                                <h6 class="text-success fw-bold m-0"><i class="fa-solid fa-clock-rotate-left me-1"></i> طابور الانتظار اليومي</h6>
+                                <button onclick="callNextPatient()" class="btn btn-success btn-sm fw-bold"><i class="fa-solid fa-bullhorn me-1"></i> نداء صوتي</button>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle">
+                                    <thead class="table-light small">
+                                        <tr><th>#</th><th>الاسم</th><th>الخدمة</th><th>الوقت</th><th>المطلوب</th><th>المدفوع</th><th>الحالة</th><th>الإجراءات</th></tr>
+                                    </thead>
+                                    <tbody id="queue-tbody" class="small"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: أرشيف الكشوفات -->
+            <div id="tab-archive" class="tab-content hidden">
+                <div class="card p-3 mb-3">
+                    <h6 class="fw-bold mb-3 text-danger"><i class="fa-solid fa-magnifying-glass me-1"></i> البحث في الأرشيف</h6>
+                    <div class="row g-2">
+                        <div class="col-md-5 col-sm-12">
+                            <label class="small fw-bold">البحث باسم المريض أو الهاتف:</label>
+                            <input type="text" id="archive-search-name" class="form-control form-control-sm" placeholder="اكتب الاسم..." oninput="searchArchive()">
+                        </div>
+                        <div class="col-md-5 col-sm-12">
+                            <label class="small fw-bold">البحث بالتاريخ:</label>
+                            <input type="date" id="archive-search-date" class="form-control form-control-sm" onchange="searchArchive()">
+                        </div>
+                        <div class="col-md-2 col-sm-12 d-flex align-items-end">
+                            <button onclick="clearArchiveSearch()" class="btn btn-secondary btn-sm w-100 fw-bold">إعادة ضبط</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card p-3">
+                    <h6 class="fw-bold mb-3"><i class="fa-solid fa-list-check me-1"></i> نتائج الأرشيف والسجلات</h6>
+                    <div class="table-responsive" style="max-height: 500px; overflow-y: auto;">
+                        <table class="table table-hover table-striped align-middle small">
+                            <thead class="table-dark">
+                                <tr><th>التاريخ</th><th>اسم المريض</th><th>الهاتف</th><th>الخدمة</th><th>المطلوب</th><th>المدفوع</th><th>الحالة</th><th>إدارة</th></tr>
+                            </thead>
+                            <tbody id="archive-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: ملفات المرضى والعلامات الحيوية -->
+            <div id="tab-patients" class="tab-content hidden">
+                <div class="row">
+                    <div class="col-lg-4 col-md-12 mb-3">
+                        <div class="card p-3">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h6 class="fw-bold m-0 text-danger"><i class="fa-solid fa-address-book me-1"></i> دليل المرضى</h6>
+                                <input type="text" id="patient-search-in" oninput="filterPatientsList()" class="form-control form-control-sm w-50" placeholder="بحث...">
+                            </div>
+                            <div class="table-responsive" style="max-height: 550px; overflow-y: auto;">
+                                <table class="table table-hover align-middle small">
+                                    <thead class="table-light"><tr><th>الاسم</th><th>الهاتف</th><th>المتبقي</th></tr></thead>
+                                    <tbody id="patients-dir-tbody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-8 col-md-12">
+                        <div id="patient-profile-card" class="card p-3 p-md-4 hidden">
+                            <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3 flex-wrap gap-2">
+                                <div>
+                                    <h4 class="fw-bold text-danger m-0" id="prof-p-name">--</h4>
+                                    <small class="text-muted"><i class="fa-solid fa-phone me-1"></i><span id="prof-p-phone">--</span> | العمر: <span id="prof-p-age">--</span> سنة</small>
+                                </div>
+                                <div class="d-flex gap-1 flex-wrap">
+                                    <button onclick="deletePatientCompletely()" class="btn btn-danger btn-sm fw-bold"><i class="fa-solid fa-trash me-1"></i> حذف</button>
+                                    <button onclick="editCurrentPatientRxFromProfile()" class="btn btn-outline-primary btn-sm fw-bold"><i class="fa-solid fa-prescription me-1"></i> روشتة</button>
+                                    <button onclick="payExtraFromProfile()" id="prof-pay-btn" class="btn btn-success btn-sm fw-bold"><i class="fa-solid fa-hand-holding-dollar me-1"></i> تحصيل</button>
+                                </div>
+                            </div>
+
+                            <!-- العلامات الحيوية وقوائم الأعراض والخطورة القابلة للتخصيص -->
+                            <div class="border p-3 rounded bg-light mb-3">
+                                <h6 class="fw-bold text-dark mb-2"><i class="fa-solid fa-heart-pulse me-1 text-danger"></i> قياسات وعلامات القلب الحيوية</h6>
+                                <div class="row g-2">
+                                    <div class="col-md-3 col-6"><label class="small fw-bold">ضغط الدم (BP):</label><input type="text" id="prof-bp" class="form-control form-control-sm" placeholder="120/80" onchange="saveVitalsData()"></div>
+                                    <div class="col-md-3 col-6"><label class="small fw-bold">النبض (Pulse):</label><input type="text" id="prof-pulse" class="form-control form-control-sm" placeholder="75 bpm" onchange="saveVitalsData()"></div>
+                                    <div class="col-md-3 col-6"><label class="small fw-bold">الأكسجين ($SpO_2$):</label><input type="text" id="prof-spo2" class="form-control form-control-sm" placeholder="98%" onchange="saveVitalsData()"></div>
+                                    <div class="col-md-3 col-6"><label class="small fw-bold">الوزن / الطول (BMI):</label><input type="text" id="prof-bmi" class="form-control form-control-sm" placeholder="الوزن كجم / الطول سم" onchange="saveVitalsData()"></div>
+                                </div>
+                                <div class="row g-2 mt-2">
+                                    <div class="col-md-6 col-12">
+                                        <label class="small fw-bold text-danger">الأعراض الرئيسية (Symptoms):</label>
+                                        <select id="prof-symptom" class="form-select form-select-sm" onchange="saveVitalsData()"></select>
+                                    </div>
+                                    <div class="col-md-6 col-12">
+                                        <label class="small fw-bold text-dark">تقييم خطورة القلب (Risk Factor):</label>
+                                        <select id="prof-risk" class="form-select form-select-sm" onchange="saveVitalsData()"></select>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row mb-3 text-center g-2">
+                                <div class="col-4"><div class="p-2 border rounded bg-light"><small class="text-muted d-block">المطالبات</small><strong id="prof-p-total" class="fs-6 text-dark">0 EGP</strong></div></div>
+                                <div class="col-4"><div class="p-2 border rounded bg-light"><small class="text-muted d-block">المدفوعات</small><strong id="prof-p-paid" class="fs-6 text-success">0 EGP</strong></div></div>
+                                <div class="col-4"><div class="p-2 border rounded bg-light"><small class="text-muted d-block">المتبقي</small><strong id="prof-p-due" class="fs-6 text-danger">0 EGP</strong></div></div>
+                            </div>
+
+                            <ul class="nav nav-tabs nav-tabs-bordered mb-3 flex-nowrap overflow-auto">
+                                <li class="nav-item"><button class="nav-link active fw-bold small text-nowrap" onclick="switchProfTab('services', this)"><i class="fa-solid fa-list-check me-1"></i> سجل الكشوفات والحسابات</button></li>
+                                <li class="nav-item"><button class="nav-link fw-bold small text-nowrap" onclick="switchProfTab('rx-history', this)"><i class="fa-solid fa-file-prescription me-1"></i> الروشتات السابقة</button></li>
+                            </ul>
+
+                            <div id="prof-tab-services" class="prof-tab-pane">
+                                <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                                    <h6 class="fw-bold m-0 text-dark">تفاصيل الكشوفات والفحوصات:</h6>
+                                    <button onclick="addExtraServiceToPatient()" class="btn btn-sm btn-outline-success"><i class="fa-solid fa-plus me-1"></i> إضافة كشف</button>
+                                </div>
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-bordered align-middle small">
+                                        <thead class="table-light"><tr><th>التاريخ</th><th>الإجراء</th><th>المطلوب</th><th>المدفوع</th><th>المتبقي</th></tr></thead>
+                                        <tbody id="prof-p-history"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <div id="prof-tab-rx-history" class="prof-tab-pane hidden">
+                                <h6 class="fw-bold text-dark mb-2">الروشتات المسجلة:</h6>
+                                <div id="prof-rx-container" class="small"></div>
+                            </div>
+                        </div>
+
+                        <div id="patient-profile-empty" class="card p-5 text-center text-muted">
+                            <i class="fa-solid fa-user-gear fa-3x mb-3 text-secondary"></i>
+                            <h6>اختر مريضاً من القائمة لعرض سجله الطبي وحساباته.</h6>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 4: المواعيد -->
+            <div id="tab-appointments" class="tab-content hidden">
+                <div class="row">
+                    <div class="col-lg-4 col-md-12 mb-3">
+                        <div class="card p-3">
+                            <h6 class="fw-bold mb-3 text-danger"><i class="fa-solid fa-calendar-plus me-1"></i> حجز موعد مسبق</h6>
+                            <div class="mb-2"><label class="small fw-bold">اسم المريض</label><input type="text" id="app-name" class="form-control form-control-sm"></div>
+                            <div class="mb-2"><label class="small fw-bold">رقم الهاتف</label><input type="text" id="app-phone" class="form-control form-control-sm"></div>
+                            <div class="mb-2"><label class="small fw-bold">التاريخ</label><input type="date" id="app-date" class="form-control form-control-sm"></div>
+                            <div class="mb-3"><label class="small fw-bold">الوقت</label><input type="time" id="app-time" class="form-control form-control-sm"></div>
+                            <button onclick="addAppointment()" class="btn btn-danger btn-sm fw-bold w-100 py-2">تأكيد الحجز</button>
+                        </div>
+                    </div>
+                    <div class="col-lg-8 col-md-12">
+                        <div class="card p-3">
+                            <h6 class="fw-bold mb-3"><i class="fa-solid fa-calendar-days me-1"></i> جدول المواعيد</h6>
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle">
+                                    <thead class="table-light small">
+                                        <tr><th>المريض</th><th>الهاتف</th><th>التاريخ</th><th>التوقيت</th><th>الإجراء</th></tr>
+                                    </thead>
+                                    <tbody id="app-tbody" class="small"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 5: المالية -->
+            <div id="tab-finance" class="tab-content hidden">
+                <div class="row mb-3 g-2">
+                    <div class="col-md-4 col-12"><div class="card p-3 text-center bg-danger text-white"><small>إجمالي الإيرادات المطلوب</small><h3 id="fin-total" class="fw-bold m-0">0 EGP</h3></div></div>
+                    <div class="col-md-4 col-12"><div class="card p-3 text-center bg-success text-white"><small>إجمالي المحصل</small><h3 id="fin-paid" class="fw-bold m-0">0 EGP</h3></div></div>
+                    <div class="col-md-4 col-12"><div class="card p-3 text-center bg-dark text-white"><small>إجمالي المتبقي (الديون)</small><h3 id="fin-due" class="fw-bold m-0">0 EGP</h3></div></div>
+                </div>
+                <div class="card p-3">
+                    <h6 class="fw-bold mb-3 text-danger"><i class="fa-solid fa-file-invoice-dollar me-1"></i> كشف الحسابات الشامل</h6>
+                    <div class="table-responsive">
+                        <table class="table table-striped align-middle">
+                            <thead class="table-light small">
+                                <tr><th>المريض</th><th>التاريخ</th><th>الإجراء</th><th>المطلوب</th><th>المدفوع</th><th>المتبقي</th><th>تحصيل</th></tr>
+                            </thead>
+                            <tbody id="finance-tbody" class="small"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 6: الروشتة -->
+            <div id="tab-prescription" class="tab-content hidden">
+                <div class="row">
+                    <div class="col-lg-5 col-md-12 no-print mb-3">
+                        <div class="card p-3 mb-3">
+                            <h6 class="fw-bold text-danger mb-3"><i class="fa-solid fa-sliders me-1"></i> تخصيص الروشتة والشعار</h6>
+                            <div class="mb-2"><label class="small fw-bold">لوجو الهيدر</label><input type="file" id="header-logo-input" accept="image/*" class="form-control form-control-sm"></div>
+                            <div class="mb-2"><label class="small fw-bold">لوجو العلامة المائية</label><input type="file" id="watermark-logo-input" accept="image/*" class="form-control form-control-sm"></div>
+                            <div class="mb-2"><label class="small fw-bold">نص الهيدر</label><input type="text" id="rx-header-text" class="form-control form-control-sm" value="د. صبري الديب - استشاري أمراض القلب والأوعية الدموية"></div>
+                            <div class="mb-2"><label class="small fw-bold">نص الفوتر</label><input type="text" id="rx-footer-text" class="form-control form-control-sm" value="الإسكندرية - للاستعلام: 01000000000"></div>
+                        </div>
+
+                        <div class="card p-3">
+                            <h6 class="fw-bold text-success mb-3"><i class="fa-solid fa-pen-to-square me-1"></i> أدوية القلب وضغط الدم</h6>
+                            <div class="mb-2"><label class="small fw-bold">المريض</label><select id="rx-patient-select" class="form-select form-select-sm"></select></div>
+                            <div class="mb-2"><label class="small fw-bold">التشخيص (Diagnosis)</label><input type="text" id="rx-diag" class="form-control form-control-sm" placeholder="مثال: ارتفاع ضغط الدم واختلال نبضات القلب"></div>
+                            
+                            <hr class="my-2">
+                            <label class="small fw-bold text-danger">إضافة دواء قلبي سريع:</label>
+                            <div class="mb-2"><select id="rx-drug-selector" class="form-select form-select-sm"></select></div>
+                            <button onclick="addSelectedDrugToRx()" class="btn btn-outline-danger btn-sm w-100 mb-3"><i class="fa-solid fa-plus me-1"></i> إضافة الدواء</button>
+
+                            <hr class="my-2">
+                            <label class="small fw-bold text-dark">دواء مخصص يدوي:</label>
+                            <div class="row g-2 mb-2">
+                                <div class="col-6"><input type="text" id="custom-drug-name" class="form-control form-control-sm" placeholder="اسم الدواء"></div>
+                                <div class="col-6"><input type="text" id="custom-drug-dose" class="form-control form-control-sm" placeholder="الجرعة"></div>
+                            </div>
+                            <button onclick="addCustomDrugToRx()" class="btn btn-outline-secondary btn-sm w-100 mb-3"><i class="fa-solid fa-plus me-1"></i> إضافة دواء مخصص</button>
+
+                            <h6 class="fw-bold small text-dark mb-2">قائمة الأدوية:</h6>
+                            <div class="table-responsive border rounded p-1 mb-3" style="max-height: 200px; overflow-y: auto;">
+                                <table class="table table-sm table-hover align-middle mb-0 small">
+                                    <thead class="table-light"><tr><th>الدواء والجرعة</th><th class="text-center" style="width: 80px;">تحكم</th></tr></thead>
+                                    <tbody id="active-rx-drugs-list"></tbody>
+                                </table>
+                            </div>
+
+                            <button onclick="saveAndPrintRx()" class="btn btn-success btn-sm fw-bold w-100 py-2"><i class="fa-solid fa-print me-1"></i> طباعة وحفظ الروشتة</button>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-7 col-md-12">
+                        <div id="prescription-paper" class="prescription-paper shadow-sm">
+                            <img id="rx-watermark-img" class="rx-watermark hidden" src="" alt="watermark">
+                            <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3 position-relative" style="z-index: 2;">
+                                <div>
+                                    <h4 class="fw-bold text-danger m-0" id="rx-out-header-text">د. صبري الديب</h4>
+                                    <small class="text-muted fw-bold">عيادة أمراض القلب والأوعية الدموية</small>
+                                </div>
+                                <div id="header-logo-container"><i class="fa-solid fa-heart-pulse fa-3x text-danger"></i></div>
+                            </div>
+                            <div class="row mb-3 pb-2 border-bottom position-relative" style="z-index: 2;">
+                                <div class="col-7"><strong>اسم المريض:</strong> <span id="rx-out-name">------------------</span></div>
+                                <div class="col-5 text-end"><strong>التاريخ:</strong> <span id="rx-out-date">--/--/----</span></div>
+                            </div>
+                            <div class="mb-3 position-relative" style="z-index: 2;">
+                                <strong>التشخيص:</strong> <span id="rx-out-diag" class="text-muted">---</span>
+                            </div>
+                            <div class="my-3 position-relative" style="z-index: 2; min-height: 220px;">
+                                <h5 class="fw-bold text-danger border-bottom pb-1">Rx / أدوية القلب والتعليمات</h5>
+                                <div id="rx-out-drugs" style="white-space: pre-line; font-size: 15px; font-weight: 600; padding-top: 5px;"></div>
+                            </div>
+                            <div class="border-top pt-2 d-flex justify-content-between align-items-end position-relative" style="z-index: 2;">
+                                <small id="rx-out-footer-text" class="text-muted">العنوان...</small>
+                                <div class="text-end"><small class="d-block text-muted">التوقيع</small><strong class="text-danger" id="rx-out-signature">د. صبري الديب</strong></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 7: الإعدادات (الأدوية، الخدمات، الأعراض، ومستويات الخطورة) -->
+            <div id="tab-settings" class="tab-content hidden">
+                <div class="row">
+                    <!-- إدارة الأدوية -->
+                    <div class="col-md-6 col-12 mb-3">
+                        <div class="card p-3">
+                            <h6 class="fw-bold text-danger mb-3"><i class="fa-solid fa-pills me-1"></i> إدارة دليل الأدوية القلبية</h6>
+                            <div class="row g-2 mb-2">
+                                <div class="col-6"><input type="text" id="drug-name-in" class="form-control form-control-sm" placeholder="اسم الدواء"></div>
+                                <div class="col-6"><input type="text" id="drug-dose-in" class="form-control form-control-sm" placeholder="الجرعة"></div>
+                            </div>
+                            <button onclick="addDrugSetting()" class="btn btn-danger btn-sm fw-bold w-100 mb-3">إضافة دواء</button>
+                            <div class="table-responsive" style="max-height: 200px; overflow-y: auto;">
+                                <table class="table table-bordered table-sm align-middle">
+                                    <thead class="table-light small"><tr><th>الدواء</th><th>الجرعة</th><th>حذف</th></tr></thead>
+                                    <tbody id="drugs-settings-tbody" class="small"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- إدارة الخدمات -->
+                    <div class="col-md-6 col-12 mb-3">
+                        <div class="card p-3">
+                            <h6 class="fw-bold text-success mb-3"><i class="fa-solid fa-tags me-1"></i> فحوصات وخدمات العيادة</h6>
+                            <div class="row g-2 mb-2">
+                                <div class="col-7"><input type="text" id="serv-name-in" class="form-control form-control-sm" placeholder="اسم الفحص"></div>
+                                <div class="col-5"><input type="number" id="serv-price-in" class="form-control form-control-sm" placeholder="السعر"></div>
+                            </div>
+                            <button onclick="addServiceSetting()" class="btn btn-success btn-sm fw-bold w-100 mb-3">إضافة خدمة</button>
+                            <div class="table-responsive" style="max-height: 200px; overflow-y: auto;">
+                                <table class="table table-bordered table-sm align-middle">
+                                    <thead class="table-light small"><tr><th>الخدمة</th><th>السعر (EGP)</th><th>حذف</th></tr></thead>
+                                    <tbody id="services-settings-tbody" class="small"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- إدارة الأعراض الرئيسية (Symptoms) -->
+                    <div class="col-md-6 col-12 mb-3">
+                        <div class="card p-3">
+                            <h6 class="fw-bold text-primary mb-3"><i class="fa-solid fa-stethoscope me-1"></i> إدارة الأعراض الرئيسية (Symptoms)</h6>
+                            <div class="input-group input-group-sm mb-2">
+                                <input type="text" id="symptom-name-in" class="form-control" placeholder="اسم العرض (مثل: ألم صدر)">
+                                <button onclick="addSymptomSetting()" class="btn btn-primary fw-bold">إضافة</button>
+                            </div>
+                            <div class="table-responsive" style="max-height: 200px; overflow-y: auto;">
+                                <table class="table table-bordered table-sm align-middle">
+                                    <thead class="table-light small"><tr><th>العرض السريري</th><th>حذف</th></tr></thead>
+                                    <tbody id="symptoms-settings-tbody" class="small"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- إدارة مستويات الخطورة (Risk Factors) -->
+                    <div class="col-md-6 col-12 mb-3">
+                        <div class="card p-3">
+                            <h6 class="fw-bold text-warning text-dark mb-3"><i class="fa-solid fa-triangle-exclamation me-1"></i> إدارة مستويات خطورة القلب (Risk Factors)</h6>
+                            <div class="input-group input-group-sm mb-2">
+                                <input type="text" id="risk-name-in" class="form-control" placeholder="مستوى الخطورة (مثل: عالي الخطورة)">
+                                <button onclick="addRiskSetting()" class="btn btn-warning fw-bold">إضافة</button>
+                            </div>
+                            <div class="table-responsive" style="max-height: 200px; overflow-y: auto;">
+                                <table class="table table-bordered table-sm align-middle">
+                                    <thead class="table-light small"><tr><th>مستوى الخطورة</th><th>حذف</th></tr></thead>
+                                    <tbody id="risks-settings-tbody" class="small"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 8: إدارة العيادات والاشتراكات (خاص بالأدمن العام) -->
+            <div id="tab-clinics" class="tab-content hidden">
+                <div class="row">
+                    <div class="col-lg-5 col-md-12 mb-3">
+                        <div class="card p-3">
+                            <h6 class="fw-bold text-danger mb-3"><i class="fa-solid fa-hospital me-1"></i> إنشاء عيادة وتحديد أيام الاشتراك</h6>
+                            <div class="mb-2"><label class="small fw-bold">اسم العيادة / الفرع</label><input type="text" id="clinic-name-in" class="form-control form-control-sm"></div>
+                            <div class="mb-2"><label class="small fw-bold">اسم الطبيب</label><input type="text" id="doc-name-in" class="form-control form-control-sm"></div>
+                            <div class="mb-2"><label class="small fw-bold">اسم المستخدم</label><input type="text" id="doc-user-in" class="form-control form-control-sm"></div>
+                            <div class="mb-2"><label class="small fw-bold">كلمة المرور</label><input type="password" id="doc-pass-in" class="form-control form-control-sm"></div>
+                            <div class="mb-3">
+                                <label class="small fw-bold text-danger">عدد أيام الاشتراك:</label>
+                                <input type="number" id="clinic-days-in" class="form-control form-control-sm" value="30" min="1">
+                            </div>
+                            <button onclick="addNewClinic()" class="btn btn-danger btn-sm fw-bold w-100 py-2">إنشاء وتفعيل</button>
+                        </div>
+                    </div>
+                    <div class="col-lg-7 col-md-12 mb-3">
+                        <div class="card p-3">
+                            <h6 class="fw-bold mb-3"><i class="fa-solid fa-hospital me-1"></i> متابعة عيادات القلب والاشتراكات</h6>
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle small">
+                                    <thead class="table-light"><tr><th>العيادة</th><th>انتهاء الصلاحية</th><th>الحالة</th><th>إدارة</th></tr></thead>
+                                    <tbody id="clinics-list-tbody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 9: موظفي عيادتي -->
+            <div id="tab-doc-staff" class="tab-content hidden">
+                <div class="row">
+                    <div class="col-lg-5 col-md-12 mb-3">
+                        <div class="card p-3">
+                            <h6 class="fw-bold text-danger mb-3"><i class="fa-solid fa-user-plus me-1"></i> إضافة موظف لعيادتي وصلاحياته</h6>
+                            <div class="mb-2"><label class="small fw-bold">اسم الموظف</label><input type="text" id="staff-name" class="form-control form-control-sm"></div>
+                            <div class="mb-2"><label class="small fw-bold">اسم المستخدم</label><input type="text" id="staff-user" class="form-control form-control-sm"></div>
+                            <div class="mb-2"><label class="small fw-bold">كلمة المرور</label><input type="password" id="staff-pass" class="form-control form-control-sm"></div>
+                            <div class="mb-3">
+                                <label class="small fw-bold text-danger d-block mb-1">صلاحيات الموظف:</label>
+                                <div class="form-check form-check-inline small"><input class="form-check-input staff-perm" type="checkbox" value="queue" checked> <label class="form-check-label">الطابور</label></div>
+                                <div class="form-check form-check-inline small"><input class="form-check-input staff-perm" type="checkbox" value="archive" checked> <label class="form-check-label">الأرشيف</label></div>
+                                <div class="form-check form-check-inline small"><input class="form-check-input staff-perm" type="checkbox" value="patients" checked> <label class="form-check-label">المرضى</label></div>
+                                <div class="form-check form-check-inline small"><input class="form-check-input staff-perm" type="checkbox" value="appointments" checked> <label class="form-check-label">المواعيد</label></div>
+                                <div class="form-check form-check-inline small"><input class="form-check-input staff-perm" type="checkbox" value="finance" checked> <label class="form-check-label">المالية</label></div>
+                                <div class="form-check form-check-inline small"><input class="form-check-input staff-perm" type="checkbox" value="rx" checked> <label class="form-check-label">الروشتة</label></div>
+                            </div>
+                            <button onclick="addClinicStaff()" class="btn btn-danger btn-sm fw-bold w-100 py-2">حفظ الموظف</button>
+                        </div>
+                    </div>
+                    <div class="col-lg-7 col-md-12 mb-3">
+                        <div class="card p-3">
+                            <h6 class="fw-bold mb-3"><i class="fa-solid fa-users me-1"></i> طاقم العمل بـ <span id="my-clinic-title-label">--</span></h6>
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle small">
+                                    <thead class="table-light"><tr><th>الاسم</th><th>المستخدم</th><th>حذف</th></tr></thead>
+                                    <tbody id="doc-staff-tbody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Firebase SDK Imports & Realtime Sync Logic -->
+    <script type="module">
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+      import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+      import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-analytics.js";
+
+      const firebaseConfig = {
+        apiKey: "AIzaSyB_InrZVlX7AFv58kRhu2gp6HDB_EVk75g",
+        authDomain: "hart-cbb3d.firebaseapp.com",
+        databaseURL: "https://hart-cbb3d-default-rtdb.firebaseio.com",
+        projectId: "hart-cbb3d",
+        storageBucket: "hart-cbb3d.firebasestorage.app",
+        messagingSenderId: "29551175784",
+        appId: "1:29551175784:web:7941564279934e3fd473dd",
+        measurementId: "G-C8J8P204R8"
+      };
+
+      const app = initializeApp(firebaseConfig);
+      const analytics = getAnalytics(app);
+      const db = getDatabase(app);
+
+      window.clinicData = {
+          users: [
+              { name: "صبري الديب", user: "sapry eldeep", pass: "159632", role: "master_admin", clinicId: "master" }
+          ],
+          clinics: [],
+          queue: {},
+          archive: {},
+          appointments: {},
+          rxStore: {},
+          vitalsStore: {},
+          drugs: [
+              { name: "Concor 5mg", dose: "قرص صباحاً" },
+              { name: "Plavix 75mg", dose: "قرص يومياً" },
+              { name: "Aspirin Protect 100mg", dose: "قرص بعد الغداء" },
+              { name: "Atorvastatin 40mg", dose: "قرص مساءً" }
+          ],
+          services: [
+              { name: "كشف أمراض قلب", price: 350 },
+              { name: "إيكو على القلب", price: 400 },
+              { name: "رسم قلب (ECG)", price: 150 },
+              { name: "هولتر ضغط / نبض", price: 600 }
+          ],
+          symptomsList: [
+              "ألم بالصدر (Chest Pain / Angina)",
+              "ضيق تنفس (Shortness of Breath)",
+              "خفقان واختلال نبضات (Palpitations)",
+              "دوخة واغماء (Dizziness / Syncope)",
+              "متابعة دورية ضغط/قلب (Routine Checkup)"
+          ],
+          risksList: [
+              "منخفض الخطورة (Low Risk)",
+              "متوسط الخطورة (Moderate Risk)",
+              "عالي الخطورة (High Risk)"
+          ],
+          lastDate: ""
+      };
+
+      window.saveToFirebase = function() {
+          try {
+              set(ref(db, 'clinicData'), window.clinicData);
+          } catch(e) {
+              console.error("خطأ في المزامنة السحابية:", e);
+          }
+      };
+
+      onValue(ref(db, 'clinicData'), (snapshot) => {
+          const data = snapshot.val();
+          if (data) {
+              window.clinicData.users = data.users || window.clinicData.users;
+              window.clinicData.clinics = data.clinics || [];
+              window.clinicData.drugs = data.drugs || window.clinicData.drugs;
+              window.clinicData.services = data.services || window.clinicData.services;
+              window.clinicData.symptomsList = data.symptomsList || window.clinicData.symptomsList;
+              window.clinicData.risksList = data.risksList || window.clinicData.risksList;
+              window.clinicData.queue = data.queue || {};
+              window.clinicData.archive = data.archive || {};
+              window.clinicData.appointments = data.appointments || {};
+              window.clinicData.rxStore = data.rxStore || {};
+              window.clinicData.vitalsStore = data.vitalsStore || {};
+              window.clinicData.lastDate = data.lastDate || "";
+              
+              const adminExists = window.clinicData.users.find(x => x.user === 'sapry eldeep');
+              if (!adminExists) {
+                  window.clinicData.users.unshift({ name: "صبري الديب", user: "sapry eldeep", pass: "159632", role: "master_admin", clinicId: "master" });
+              }
+          } else {
+              window.saveToFirebase();
+          }
+
+          if (window.currentUser) {
+              renderAllUI();
+          }
+      }, (error) => {
+          console.warn("تعذر الاتصال بالسحابة، استخدام الوضع المحلي:", error);
+      });
+    </script>
+
+    <!-- App Logic Script -->
+    <script>
+        function toggleTabletSidebar() {
+            const sidebar = document.getElementById('app-sidebar');
+            const overlay = document.getElementById('sidebar-overlay');
+            if(sidebar && overlay) { sidebar.classList.toggle('show-sidebar'); overlay.classList.toggle('active'); }
+        }
+
+        window.currentUser = null;
+        window.activeProfilePatient = null;
+        window.activeRxDrugsList = [];
+
+        function getCurrentClinicId() {
+            if (!window.currentUser) return 'master';
+            if (window.currentUser.role === 'master_admin') return 'master';
+            return window.currentUser.clinicId || 'master';
+        }
+
+        function getTodayISO() {
+            const now = new Date();
+            return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        }
+
+        function getFormattedDateTime() {
+            const now = new Date();
+            return now.toLocaleDateString('ar-EG') + ' - ' + now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function checkClinicSubscription(clinicId) {
+            if (clinicId === 'master') return true;
+            const cl = window.clinicData.clinics.find(x => x.id === clinicId);
+            if (!cl) return false;
+            
+            const today = new Date().setHours(0,0,0,0);
+            const expiryDate = new Date(cl.expiryDate).setHours(0,0,0,0);
+            return today <= expiryDate;
+        }
+
+        function handleLogin() {
+            const uInput = document.getElementById('username');
+            const pInput = document.getElementById('password');
+            const errDiv = document.getElementById('login-error');
+            if(!uInput || !pInput) return;
+            
+            const u = uInput.value.trim();
+            const p = pInput.value.trim();
+            const found = window.clinicData.users.find(x => x.user === u && x.pass === p);
+
+            if (found) {
+                const cId = found.clinicId;
+                if (cId && cId !== 'master') {
+                    if (!checkClinicSubscription(cId)) {
+                        if(errDiv) {
+                            errDiv.innerText = "عذراً، لقد انتهت صلاحية اشتراك هذه العيادة. يرجى التواصل مع الإدارة للتجديد.";
+                            errDiv.classList.remove('hidden');
+                        }
+                        return;
+                    }
+                }
+
+                window.currentUser = found;
+                document.getElementById('login-section').classList.add('hidden');
+                document.getElementById('app-container').classList.remove('hidden');
+                document.getElementById('current-user-name').innerText = window.currentUser.name;
+                document.getElementById('user-role-badge').innerText = window.currentUser.role === 'master_admin' ? 'Master Admin' : 'طبيب / موظف';
+
+                applyPermissions();
+                renderAllUI();
+            } else {
+                if(errDiv) { errDiv.innerText = "بيانات الدخول غير صحيحة!"; errDiv.classList.remove('hidden'); }
+            }
+        }
+
+        function applyPermissions() {
+            if(!window.currentUser) return;
+            document.querySelectorAll('.sidebar .nav-link').forEach(e => e.classList.remove('hidden'));
+            document.querySelectorAll('.master-admin-only').forEach(e => e.classList.add('hidden'));
+            document.querySelectorAll('.doctor-only').forEach(e => e.classList.add('hidden'));
+
+            if (window.currentUser.role === 'master_admin') {
+                document.querySelectorAll('.master-admin-only').forEach(e => e.classList.remove('hidden'));
+            } else if (window.currentUser.role === 'doctor') {
+                document.querySelectorAll('.doctor-only').forEach(e => e.classList.remove('hidden'));
+            } else if (window.currentUser.role === 'staff') {
+                const p = window.currentUser.perms || [];
+                if(!p.includes('queue')) document.querySelectorAll('.nav-sec-queue').forEach(e => e.classList.add('hidden'));
+                if(!p.includes('archive')) document.querySelectorAll('.nav-sec-archive').forEach(e => e.classList.add('hidden'));
+                if(!p.includes('patients')) document.querySelectorAll('.nav-sec-patients').forEach(e => e.classList.add('hidden'));
+                if(!p.includes('appointments')) document.querySelectorAll('.nav-sec-appointments').forEach(e => e.classList.add('hidden'));
+                if(!p.includes('finance')) document.querySelectorAll('.nav-sec-finance').forEach(e => e.classList.add('hidden'));
+                if(!p.includes('rx')) document.querySelectorAll('.nav-sec-rx').forEach(e => e.classList.add('hidden'));
+            }
+        }
+
+        function switchTab(tabName, el) {
+            document.querySelectorAll('.tab-content').forEach(e => e.classList.add('hidden'));
+            document.querySelectorAll('.sidebar .nav-link').forEach(e => e.classList.remove('active'));
+            const target = document.getElementById(`tab-${tabName}`);
+            if(target) target.classList.remove('hidden');
+            if(el) el.classList.add('active');
+            if (window.innerWidth < 992) toggleTabletSidebar();
+        }
+
+        function addNewClinic() {
+            const name = document.getElementById('clinic-name-in').value.trim();
+            const docName = document.getElementById('doc-name-in').value.trim();
+            const user = document.getElementById('doc-user-in').value.trim();
+            const pass = document.getElementById('doc-pass-in').value.trim();
+            const daysCount = parseInt(document.getElementById('clinic-days-in').value) || 30;
+
+            if(!name || !docName || !user || !pass) { alert("أدخل كافة بيانات العيادة!"); return; }
+
+            const exists = window.clinicData.users.some(x => x.user === user);
+            if(exists) { alert("اسم المستخدم مستخدم مسبقاً!"); return; }
+
+            const clinicId = 'clinic_' + Date.now();
+            const expiryDate = new Date();
+            expiryDate.setDate(expiryDate.getDate() + daysCount);
+
+            window.clinicData.clinics.push({ id: clinicId, name, docName, daysCount, expiryDate: expiryDate.toISOString() });
+            window.clinicData.users.push({ name: docName, user, pass, role: 'doctor', clinicId: clinicId });
+
+            window.saveToFirebase();
+            renderClinicsList();
+            
+            document.getElementById('clinic-name-in').value = '';
+            document.getElementById('doc-name-in').value = '';
+            document.getElementById('doc-user-in').value = '';
+            document.getElementById('doc-pass-in').value = '';
+            alert(`تم إنشاء عيادة القلب وتفعيل الاشتراك لمدة ${daysCount} يوم!`);
+        }
+
+        function renderClinicsList() {
+            const tbody = document.getElementById('clinics-list-tbody');
+            if(!tbody) return;
+            tbody.innerHTML = '';
+            
+            window.clinicData.clinics.forEach((cl) => {
+                const isActive = checkClinicSubscription(cl.id);
+                const expiryFormatted = new Date(cl.expiryDate).toLocaleDateString('ar-EG');
+                
+                tbody.innerHTML += `<tr>
+                    <td><strong>${cl.name}</strong><br><small class="text-muted">${cl.docName}</small></td>
+                    <td>${expiryFormatted}</td>
+                    <td>${isActive ? '<span class="badge bg-success">ساري</span>' : '<span class="badge bg-danger">منتهي</span>'}</td>
+                    <td>
+                        <button onclick="promptExtendDays('${cl.id}')" class="btn btn-outline-primary btn-sm py-0 mb-1">+أيام</button>
+                        <button onclick="deleteClinic('${cl.id}')" class="btn btn-danger btn-sm py-0 mb-1"><i class="fa-solid fa-trash"></i></button>
+                    </td>
+                </tr>`;
+            });
+        }
+
+        function promptExtendDays(cId) {
+            const daysStr = prompt("أدخل عدد الأيام المراد إضافتها للاشتراك:", "30");
+            if(daysStr && !isNaN(daysStr)) {
+                const addDays = parseInt(daysStr);
+                const cl = window.clinicData.clinics.find(x => x.id === cId);
+                if(cl) {
+                    let currentExpiry = new Date(cl.expiryDate);
+                    if (currentExpiry < new Date()) currentExpiry = new Date();
+                    currentExpiry.setDate(currentExpiry.getDate() + addDays);
+                    cl.expiryDate = currentExpiry.toISOString();
+                    window.saveToFirebase();
+                    renderClinicsList();
+                    alert(`تم إضافة ${addDays} يوم وتجديد الاشتراك!`);
+                }
+            }
+        }
+
+        function deleteClinic(cId) {
+            if(confirm("هل أنت متأكد من حذف العيادة؟")) {
+                window.clinicData.clinics = window.clinicData.clinics.filter(x => x.id !== cId);
+                window.clinicData.users = window.clinicData.users.filter(x => x.clinicId !== cId);
+                delete window.clinicData.queue[cId];
+                delete window.clinicData.archive[cId];
+                window.saveToFirebase();
+                renderClinicsList();
+            }
+        }
+
+        function getClinicQueue() {
+            const cId = getCurrentClinicId();
+            if (cId === 'master') {
+                let allQ = [];
+                Object.values(window.clinicData.queue).forEach(arr => allQ.push(...arr));
+                return allQ;
+            }
+            if(!window.clinicData.queue[cId]) window.clinicData.queue[cId] = [];
+            return window.clinicData.queue[cId];
+        }
+
+        function getClinicArchive() {
+            const cId = getCurrentClinicId();
+            if (cId === 'master') {
+                let allA = [];
+                Object.values(window.clinicData.archive).forEach(arr => allA.push(...arr));
+                return allA;
+            }
+            if(!window.clinicData.archive[cId]) window.clinicData.archive[cId] = [];
+            return window.clinicData.archive[cId];
+        }
+
+        function getCombinedAllRecords() {
+            return [...getClinicQueue(), ...getClinicArchive()];
+        }
+
+        function saveVitalsData() {
+            if(!window.activeProfilePatient) return;
+            const bp = document.getElementById('prof-bp').value;
+            const pulse = document.getElementById('prof-pulse').value;
+            const spo2 = document.getElementById('prof-spo2').value;
+            const bmi = document.getElementById('prof-bmi').value;
+            const symptom = document.getElementById('prof-symptom').value;
+            const risk = document.getElementById('prof-risk').value;
+
+            if(!window.clinicData.vitalsStore) window.clinicData.vitalsStore = {};
+            window.clinicData.vitalsStore[window.activeProfilePatient] = { bp, pulse, spo2, bmi, symptom, risk };
+            window.saveToFirebase();
+        }
+
+        function addClinicStaff() {
+            if (window.currentUser.role !== 'doctor') return;
+            const name = document.getElementById('staff-name').value.trim();
+            const user = document.getElementById('staff-user').value.trim();
+            const pass = document.getElementById('staff-pass').value.trim();
+
+            const perms = [];
+            document.querySelectorAll('.staff-perm:checked').forEach(cb => perms.push(cb.value));
+
+            if(!name || !user || !pass) { alert("أدخل كافة بيانات الموظف!"); return; }
+            const exists = window.clinicData.users.some(x => x.user === user);
+            if(exists) { alert("اسم المستخدم مستخدم مسبقاً!"); return; }
+
+            window.clinicData.users.push({ name, user, pass, role: 'staff', clinicId: window.currentUser.clinicId, perms });
+            window.saveToFirebase();
+            renderDocStaff();
+            document.getElementById('staff-name').value = '';
+            document.getElementById('staff-user').value = '';
+            document.getElementById('staff-pass').value = '';
+            alert("تم إضافة موظف العيادة وصلاحياته بنجاح!");
+        }
+
+        function renderDocStaff() {
+            const tbody = document.getElementById('doc-staff-tbody');
+            const titleLbl = document.getElementById('my-clinic-title-label');
+            if(!tbody) return;
+            tbody.innerHTML = '';
+
+            if (window.currentUser.role !== 'doctor') return;
+            const myClinic = window.clinicData.clinics.find(x => x.id === window.currentUser.clinicId);
+            if(titleLbl && myClinic) titleLbl.innerText = myClinic.name;
+
+            const myStaff = window.clinicData.users.filter(x => x.clinicId === window.currentUser.clinicId && x.role === 'staff');
+            myStaff.forEach((st) => {
+                tbody.innerHTML += `<tr>
+                    <td><strong>${st.name}</strong></td>
+                    <td>${st.user}</td>
+                    <td><button onclick="deleteDocStaff('${st.user}')" class="btn btn-danger btn-sm py-0"><i class="fa-solid fa-trash"></i></button></td>
+                </tr>`;
+            });
+        }
+
+        function deleteDocStaff(username) {
+            window.clinicData.users = window.clinicData.users.filter(x => x.user !== username);
+            window.saveToFirebase();
+            renderDocStaff();
+        }
+
+        function setupImageUploads() {
+            const headerInput = document.getElementById('header-logo-input');
+            if(headerInput) {
+                headerInput.onchange = function(e) {
+                    const file = e.target.files[0];
+                    if (file) {
+                        const reader = new FileReader();
+                        reader.onload = function(event) {
+                            const base64Img = event.target.result;
+                            const logoContainer = document.getElementById('header-logo-container');
+                            if(logoContainer) {
+                                logoContainer.innerHTML = `<img src="${base64Img}" alt="Logo" style="max-height: 70px; max-width: 100px; object-fit: contain;">`;
+                            }
+                        };
+                        reader.readAsDataURL(file);
+                    }
+                };
+            }
+
+            const watermarkInput = document.getElementById('watermark-logo-input');
+            if(watermarkInput) {
+                watermarkInput.onchange = function(e) {
+                    const file = e.target.files[0];
+                    if (file) {
+                        const reader = new FileReader();
+                        reader.onload = function(event) {
+                            const base64Img = event.target.result;
+                            const watermarkImg = document.getElementById('rx-watermark-img');
+                            if(watermarkImg) {
+                                watermarkImg.src = base64Img;
+                                watermarkImg.classList.remove('hidden');
+                            }
+                        };
+                        reader.readAsDataURL(file);
+                    }
+                };
+            }
+        }
+
+        function renderAllUI() {
+            renderServicesSelect();
+            renderQueue();
+            renderArchiveTable(getCombinedAllRecords());
+            renderPatientsDir();
+            renderAppointments();
+            renderFinance();
+            renderDrugsSettings();
+            renderServicesSettings();
+            renderSymptomsSettings();
+            renderRisksSettings();
+            renderClinicsList();
+            renderDocStaff();
+            populateRxPatients();
+            populateRxDrugsSelect();
+            populatePatientSelects();
+            bindRxCustomizer();
+            setupImageUploads();
+            if(window.activeProfilePatient) openPatientProfile(window.activeProfilePatient);
+        }
+
+        function renderServicesSelect() {
+            const sel = document.getElementById('p-service-select');
+            if(!sel) return;
+            sel.innerHTML = '<option value="">اختر الفحص أو الخدمة...</option>';
+            if(window.clinicData.services) {
+                window.clinicData.services.forEach(s => sel.innerHTML += `<option value="${s.name}" data-price="${s.price}">${s.name} (${s.price} EGP)</option>`);
+            }
+        }
+
+        function populatePatientSelects() {
+            const symSel = document.getElementById('prof-symptom');
+            const riskSel = document.getElementById('prof-risk');
+            
+            if(symSel) {
+                const currentVal = symSel.value;
+                symSel.innerHTML = '<option value="">اختر العرض السريري...</option>';
+                if(window.clinicData.symptomsList) {
+                    window.clinicData.symptomsList.forEach(sym => {
+                        symSel.innerHTML += `<option value="${sym}">${sym}</option>`;
+                    });
+                }
+                symSel.value = currentVal;
+            }
+
+            if(riskSel) {
+                const currentVal = riskSel.value;
+                riskSel.innerHTML = '<option value="">اختر مستوى الخطورة...</option>';
+                if(window.clinicData.risksList) {
+                    window.clinicData.risksList.forEach(r => {
+                        riskSel.innerHTML += `<option value="${r}">${r}</option>`;
+                    });
+                }
+                riskSel.value = currentVal;
+            }
+        }
+
+        function autoFillPrice() {
+            const sel = document.getElementById('p-service-select');
+            const totalInput = document.getElementById('p-total');
+            const paidInput = document.getElementById('p-paid');
+            if(!sel || !totalInput || !paidInput) return;
+            const opt = sel.options[sel.selectedIndex];
+            if(opt && opt.dataset.price) {
+                totalInput.value = opt.dataset.price;
+                paidInput.value = opt.dataset.price;
+            }
+        }
+
+        function savePatientToQueue() {
+            const name = document.getElementById('p-name').value.trim();
+            const age = document.getElementById('p-age').value.trim();
+            const phone = document.getElementById('p-phone').value.trim();
+            const service = document.getElementById('p-service-select').value || 'كشف قلب';
+            const total = parseFloat(document.getElementById('p-total').value) || 0;
+            const paid = parseFloat(document.getElementById('p-paid').value) || 0;
+            const cId = getCurrentClinicId() === 'master' ? (window.clinicData.clinics[0] ? window.clinicData.clinics[0].id : 'default') : getCurrentClinicId();
+
+            if(!name || !phone) { alert("أدخل اسم المريض والهاتف!"); return; }
+            if(!window.clinicData.queue[cId]) window.clinicData.queue[cId] = [];
+
+            window.clinicData.queue[cId].push({ id: Date.now(), name, age, phone, service, total, paid, due: total - paid, status: 'waiting', isoDate: getTodayISO(), date: getFormattedDateTime() });
+
+            window.saveToFirebase();
+            resetPatientForm();
+            renderAllUI();
+        }
+
+        function resetPatientForm() {
+            document.getElementById('p-name').value = '';
+            document.getElementById('p-age').value = '';
+            document.getElementById('p-phone').value = '';
+            document.getElementById('p-total').value = '';
+            document.getElementById('p-paid').value = '';
+        }
+
+        function renderQueue() {
+            const tbody = document.getElementById('queue-tbody');
+            if(!tbody) return;
+            tbody.innerHTML = '';
+            getClinicQueue().forEach((p, i) => {
+                let badge = `<span class="badge bg-warning text-dark">في الانتظار</span>`;
+                if(p.status === 'in') badge = `<span class="badge bg-primary">داخل العيادة</span>`;
+                if(p.status === 'done') badge = `<span class="badge bg-secondary">تم الكشف</span>`;
+
+                tbody.innerHTML += `<tr>
+                    <td>${i+1}</td>
+                    <td><strong>${p.name}</strong></td>
+                    <td><small class="text-muted">${p.service}</small></td>
+                    <td><small class="text-primary">${p.date || '--'}</small></td>
+                    <td>${p.total}</td>
+                    <td class="text-success">${p.paid}</td>
+                    <td>${badge}</td>
+                    <td>
+                        <button onclick="switchTab('patients'); openPatientProfile('${p.name}')" class="btn btn-sm btn-outline-primary py-0"><i class="fa-solid fa-user-gear"></i></button>
+                        <button onclick="removeFromQueue(${p.id})" class="btn btn-sm btn-outline-danger py-0"><i class="fa-solid fa-trash"></i></button>
+                        ${p.status !== 'done' ? `<button onclick="finishExam(${p.id})" class="btn btn-sm btn-outline-success py-0"><i class="fa-solid fa-check"></i></button>` : ''}
+                    </td>
+                </tr>`;
+            });
+        }
+
+        function removeFromQueue(id) {
+            const cId = getCurrentClinicId() === 'master' ? null : getCurrentClinicId();
+            if (cId && window.clinicData.queue[cId]) {
+                window.clinicData.queue[cId] = window.clinicData.queue[cId].filter(x => x.id != id);
+            } else {
+                Object.keys(window.clinicData.queue).forEach(k => {
+                    window.clinicData.queue[k] = window.clinicData.queue[k].filter(x => x.id != id);
+                });
+            }
+            window.saveToFirebase();
+            renderAllUI();
+        }
+
+        function finishExam(id) {
+            const cId = getCurrentClinicId() === 'master' ? null : getCurrentClinicId();
+            let found = false;
+            if (cId && window.clinicData.queue[cId]) {
+                const item = window.clinicData.queue[cId].find(x => x.id == id);
+                if(item) { item.status = 'done'; found = true; }
+            } else {
+                Object.keys(window.clinicData.queue).forEach(k => {
+                    const item = window.clinicData.queue[k].find(x => x.id == id);
+                    if(item) { item.status = 'done'; found = true; }
+                });
+            }
+            if(found) { window.saveToFirebase(); renderAllUI(); }
+        }
+
+        function renderArchiveTable(records) {
+            const tbody = document.getElementById('archive-tbody');
+            if(!tbody) return;
+            tbody.innerHTML = '';
+            if (!records || records.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted">لا توجد سجلات للأرشيف</td></tr>';
+                return;
+            }
+            records.forEach((r) => {
+                tbody.innerHTML += `<tr><td><strong>${r.isoDate || r.date}</strong></td><td>${r.name}</td><td>${r.phone || '--'}</td><td>${r.service}</td><td>${r.total} EGP</td><td class="text-success">${r.paid} EGP</td><td><span class="badge bg-success">مؤرشف</span></td><td><button onclick="switchTab('patients'); openPatientProfile('${r.name}')" class="btn btn-sm btn-outline-primary py-0">السجل</button></td></tr>`;
+            });
+        }
+
+        function searchArchive() {
+            const nameQ = document.getElementById('archive-search-name').value.trim().toLowerCase();
+            const dateQ = document.getElementById('archive-search-date').value;
+            const filtered = getCombinedAllRecords().filter(r => {
+                const matchName = !nameQ || r.name.toLowerCase().includes(nameQ) || (r.phone && r.phone.includes(nameQ));
+                const matchDate = !dateQ || r.isoDate === dateQ || (r.date && r.date.includes(dateQ));
+                return matchName && matchDate;
+            });
+            renderArchiveTable(filtered);
+        }
+
+        function clearArchiveSearch() {
+            document.getElementById('archive-search-name').value = '';
+            document.getElementById('archive-search-date').value = '';
+            renderArchiveTable(getCombinedAllRecords());
+        }
+
+        function renderPatientsDir() {
+            const tbody = document.getElementById('patients-dir-tbody');
+            if(!tbody) return;
+            tbody.innerHTML = '';
+            let unique = {};
+            getCombinedAllRecords().forEach(p => {
+                if(!unique[p.name]) unique[p.name] = { name: p.name, phone: p.phone, due: 0 };
+                unique[p.name].due += ((p.total || 0) - (p.paid || 0));
+            });
+            Object.values(unique).forEach(p => {
+                tbody.innerHTML += `<tr class="patient-row" onclick="openPatientProfile('${p.name}')"><td><strong>${p.name}</strong></td><td>${p.phone || '--'}</td><td class="${p.due > 0 ? 'text-danger fw-bold' : 'text-success'}">${p.due} EGP</td></tr>`;
+            });
+        }
+
+        function filterPatientsList() {
+            const q = document.getElementById('patient-search-in').value.toLowerCase();
+            document.querySelectorAll('#patients-dir-tbody tr').forEach(r => {
+                if(r.children.length > 0) {
+                    const name = r.children[0].innerText.toLowerCase();
+                    r.style.display = name.includes(q) ? '' : 'none';
+                }
+            });
+        }
+
+        function openPatientProfile(name) {
+            const pVisits = getCombinedAllRecords().filter(x => x.name === name);
+            if(pVisits.length === 0) return;
+            window.activeProfilePatient = name;
+            document.getElementById('patient-profile-empty').classList.add('hidden');
+            document.getElementById('patient-profile-card').classList.remove('hidden');
+            document.getElementById('prof-p-name').innerText = name;
+            document.getElementById('prof-p-phone').innerText = pVisits[0].phone || '--';
+            document.getElementById('prof-p-age').innerText = pVisits[0].age || '--';
+
+            const vitals = (window.clinicData.vitalsStore && window.clinicData.vitalsStore[name]) ? window.clinicData.vitalsStore[name] : {};
+            document.getElementById('prof-bp').value = vitals.bp || '';
+            document.getElementById('prof-pulse').value = vitals.pulse || '';
+            document.getElementById('prof-spo2').value = vitals.spo2 || '';
+            document.getElementById('prof-bmi').value = vitals.bmi || '';
+            
+            populatePatientSelects();
+            document.getElementById('prof-symptom').value = vitals.symptom || '';
+            document.getElementById('prof-risk').value = vitals.risk || '';
+
+            renderPatientServicesTable(pVisits);
+            renderPatientRxHistory(name);
+        }
+
+        function deletePatientCompletely() {
+            if(!window.activeProfilePatient) return;
+            if(confirm(`هل أنت متأكد من حذف المريض (${window.activeProfilePatient}) وكافة كشوفاته كلياً؟`)) {
+                const name = window.activeProfilePatient;
+                Object.keys(window.clinicData.queue).forEach(k => {
+                    window.clinicData.queue[k] = window.clinicData.queue[k].filter(x => x.name !== name);
+                });
+                Object.keys(window.clinicData.archive).forEach(k => {
+                    window.clinicData.archive[k] = window.clinicData.archive[k].filter(x => x.name !== name);
+                });
+                if(window.clinicData.rxStore) delete window.clinicData.rxStore[name];
+                if(window.clinicData.vitalsStore) delete window.clinicData.vitalsStore[name];
+
+                window.saveToFirebase();
+                document.getElementById('patient-profile-card').classList.add('hidden');
+                document.getElementById('patient-profile-empty').classList.remove('hidden');
+                window.activeProfilePatient = null;
+                renderAllUI();
+            }
+        }
+
+        function renderPatientServicesTable(pVisits) {
+            let tot = 0, pd = 0, du = 0;
+            const tb = document.getElementById('prof-p-history');
+            tb.innerHTML = '';
+            pVisits.forEach(v => {
+                let itemDue = (v.total || 0) - (v.paid || 0);
+                tot += v.total; pd += v.paid; du += itemDue;
+                tb.innerHTML += `<tr><td>${v.isoDate || v.date}</td><td>${v.service}</td><td>${v.total}</td><td class="text-success">${v.paid}</td><td class="text-danger">${itemDue}</td></tr>`;
+            });
+            document.getElementById('prof-p-total').innerText = tot + " EGP";
+            document.getElementById('prof-p-paid').innerText = pd + " EGP";
+            document.getElementById('prof-p-due').innerText = du + " EGP";
+        }
+
+        function addExtraServiceToPatient() {
+            if(!window.activeProfilePatient) return;
+            const pVisits = getCombinedAllRecords().filter(x => x.name === window.activeProfilePatient);
+            if(pVisits.length === 0) return;
+            const ref = pVisits[0];
+
+            const servName = prompt("اسم الخدمة أو الفحص الجديد:");
+            if(!servName) return;
+            const total = parseFloat(prompt("المبلغ المطلوب:", "0")) || 0;
+            const paid = parseFloat(prompt("المبلغ المدفوع:", "0")) || 0;
+
+            const cId = getCurrentClinicId() === 'master' ? (window.clinicData.clinics[0] ? window.clinicData.clinics[0].id : 'default') : getCurrentClinicId();
+            if(!window.clinicData.queue[cId]) window.clinicData.queue[cId] = [];
+
+            window.clinicData.queue[cId].push({
+                id: Date.now(), name: ref.name, age: ref.age, phone: ref.phone, service: servName, total: total, paid: paid, due: total - paid, status: 'done', isoDate: getTodayISO(), date: getFormattedDateTime()
+            });
+            window.saveToFirebase();
+            renderAllUI();
+        }
+
+        function payExtraFromProfile() {
+            if(!window.activeProfilePatient) return;
+            const amt = prompt(`أدخل المبلغ المحصل من المريض (${window.activeProfilePatient}):`);
+            if(amt && !isNaN(amt)) {
+                let rem = parseFloat(amt);
+                const payLogic = (arr) => {
+                    if(!arr) return;
+                    arr.forEach(p => {
+                        let due = (p.total || 0) - (p.paid || 0);
+                        if(p.name === window.activeProfilePatient && due > 0 && rem > 0) {
+                            let pay = Math.min(due, rem);
+                            p.paid += pay;
+                            p.due = (p.total || 0) - p.paid;
+                            rem -= pay;
+                        }
+                    });
+                };
+                Object.keys(window.clinicData.queue).forEach(k => payLogic(window.clinicData.queue[k]));
+                Object.keys(window.clinicData.archive).forEach(k => payLogic(window.clinicData.archive[k]));
+                window.saveToFirebase();
+                renderAllUI();
+                alert("تم التحصيل بنجاح!");
+            }
+        }
+
+        function renderPatientRxHistory(name) {
+            const container = document.getElementById('prof-rx-container');
+            if(!container) return;
+            container.innerHTML = '';
+            if(!window.clinicData.rxStore) window.clinicData.rxStore = {};
+            const rxList = window.clinicData.rxStore[name] || [];
+
+            if(rxList.length === 0) {
+                container.innerHTML = '<p class="text-muted">لا توجد روشتات مسجلة.</p>';
+                return;
+            }
+
+            rxList.forEach((rx, idx) => {
+                let drugsFormatted = Array.isArray(rx.drugs) ? rx.drugs.map(d => `- ${d.name} : ${d.dose}`).join('\n') : rx.drugs;
+                container.innerHTML += `<div class="card p-3 mb-2 border">
+                    <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-1">
+                        <strong class="text-primary">روشتة بتاريخ: ${rx.date}</strong>
+                        <button onclick="loadRxToEdit('${name}', ${idx})" class="btn btn-sm btn-outline-primary py-0">فتح/طباعة</button>
+                    </div>
+                    <div><strong>التشخيص:</strong> ${rx.diag || 'غير محدد'}</div>
+                    <div class="mt-1 bg-light p-2 rounded"><strong>الأدوية:</strong><br><span style="white-space: pre-line;">${drugsFormatted}</span></div>
+                </div>`;
+            });
+        }
+
+        function editCurrentPatientRxFromProfile() {
+            if(!window.activeProfilePatient) return;
+            switchTab('prescription');
+            document.getElementById('rx-patient-select').value = window.activeProfilePatient;
+            document.getElementById('rx-out-name').innerText = window.activeProfilePatient;
+            document.getElementById('rx-out-date').innerText = getFormattedDateTime();
+
+            const rxList = window.clinicData.rxStore[window.activeProfilePatient] || [];
+            if(rxList.length > 0) {
+                const last = rxList[rxList.length - 1];
+                document.getElementById('rx-diag').value = last.diag;
+                document.getElementById('rx-out-diag').innerText = last.diag;
+                window.activeRxDrugsList = Array.isArray(last.drugs) ? [...last.drugs] : [];
+            } else { window.activeRxDrugsList = []; }
+            renderActiveRxDrugsList();
+        }
+
+        function loadRxToEdit(name, rxIdx) {
+            switchTab('prescription');
+            document.getElementById('rx-patient-select').value = name;
+            document.getElementById('rx-out-name').innerText = name;
+            const rx = window.clinicData.rxStore[name][rxIdx];
+            document.getElementById('rx-diag').value = rx.diag;
+            document.getElementById('rx-out-diag').innerText = rx.diag;
+            document.getElementById('rx-out-date').innerText = rx.date || getFormattedDateTime();
+            window.activeRxDrugsList = Array.isArray(rx.drugs) ? [...rx.drugs] : [];
+            renderActiveRxDrugsList();
+        }
+
+        function renderFinance() {
+            let tot = 0, pd = 0, du = 0;
+            const tb = document.getElementById('finance-tbody');
+            if(!tb) return;
+            tb.innerHTML = '';
+            getCombinedAllRecords().forEach(p => {
+                let itemDue = (p.total || 0) - (p.paid || 0);
+                tot += p.total; pd += p.paid; du += itemDue;
+                tb.innerHTML += `<tr><td>${p.name}</td><td>${p.isoDate || p.date}</td><td>${p.service}</td><td>${p.total}</td><td class="text-success">${p.paid}</td><td class="text-danger">${itemDue}</td><td><button onclick="openPatientProfile('${p.name}'); switchTab('patients');" class="btn btn-outline-success btn-sm py-0">تحصيل</button></td></tr>`;
+            });
+            document.getElementById('fin-total').innerText = tot + " EGP";
+            document.getElementById('fin-paid').innerText = pd + " EGP";
+            document.getElementById('fin-due').innerText = du + " EGP";
+        }
+
+        function addAppointment() {
+            const name = document.getElementById('app-name').value.trim();
+            const phone = document.getElementById('app-phone').value.trim();
+            const date = document.getElementById('app-date').value;
+            const time = document.getElementById('app-time').value;
+            if(!name || !date) return;
+            const cId = getCurrentClinicId() === 'master' ? 'default' : getCurrentClinicId();
+            if(!window.clinicData.appointments[cId]) window.clinicData.appointments[cId] = [];
+            window.clinicData.appointments[cId].push({ id: Date.now(), name, phone, date, time });
+            window.saveToFirebase();
+            renderAppointments();
+            document.getElementById('app-name').value = '';
+            document.getElementById('app-phone').value = '';
+            document.getElementById('app-date').value = '';
+            document.getElementById('app-time').value = '';
+            alert("تم الحجز بنجاح!");
+        }
+
+        function renderAppointments() {
+            const tb = document.getElementById('app-tbody');
+            if(!tb) return;
+            tb.innerHTML = '';
+            const cId = getCurrentClinicId() === 'master' ? 'default' : getCurrentClinicId();
+            (window.clinicData.appointments[cId] || []).forEach(a => {
+                tb.innerHTML += `<tr><td>${a.name}</td><td>${a.phone || '--'}</td><td>${a.date}</td><td>${a.time || '--'}</td><td><button onclick="deleteAppointment('${cId}', ${a.id})" class="btn btn-danger btn-sm py-0"><i class="fa-solid fa-trash"></i></button></td></tr>`;
+            });
+        }
+
+        function deleteAppointment(cId, id) {
+            window.clinicData.appointments[cId] = window.clinicData.appointments[cId].filter(x => x.id !== id);
+            window.saveToFirebase();
+            renderAppointments();
+        }
+
+        // إعدادات الأدوية
+        function addDrugSetting() {
+            const name = document.getElementById('drug-name-in').value.trim();
+            const dose = document.getElementById('drug-dose-in').value.trim();
+            if(!name) return;
+            window.clinicData.drugs.push({ name, dose });
+            window.saveToFirebase();
+            renderDrugsSettings();
+            populateRxDrugsSelect();
+            document.getElementById('drug-name-in').value = '';
+            document.getElementById('drug-dose-in').value = '';
+        }
+
+        function renderDrugsSettings() {
+            const tb = document.getElementById('drugs-settings-tbody');
+            if(!tb) return;
+            tb.innerHTML = '';
+            window.clinicData.drugs.forEach((d, i) => { tb.innerHTML += `<tr><td>${d.name}</td><td>${d.dose}</td><td><button onclick="deleteDrug(${i})" class="btn btn-danger btn-sm py-0"><i class="fa-solid fa-trash"></i></button></td></tr>`; });
+        }
+
+        function deleteDrug(i) {
+            window.clinicData.drugs.splice(i, 1);
+            window.saveToFirebase();
+            renderDrugsSettings();
+            populateRxDrugsSelect();
+        }
+
+        // إعدادات الخدمات
+        function addServiceSetting() {
+            const name = document.getElementById('serv-name-in').value.trim();
+            const price = parseFloat(document.getElementById('serv-price-in').value) || 0;
+            if(!name) return;
+            window.clinicData.services.push({ name, price });
+            window.saveToFirebase();
+            renderServicesSettings();
+            renderServicesSelect();
+            document.getElementById('serv-name-in').value = '';
+            document.getElementById('serv-price-in').value = '';
+        }
+
+        function renderServicesSettings() {
+            const tb = document.getElementById('services-settings-tbody');
+            if(!tb) return;
+            tb.innerHTML = '';
+            window.clinicData.services.forEach((s, i) => { tb.innerHTML += `<tr><td>${s.name}</td><td>${s.price}</td><td><button onclick="deleteService(${i})" class="btn btn-danger btn-sm py-0"><i class="fa-solid fa-trash"></i></button></td></tr>`; });
+        }
+
+        function deleteService(i) {
+            window.clinicData.services.splice(i, 1);
+            window.saveToFirebase();
+            renderServicesSettings();
+            renderServicesSelect();
+        }
+
+        // إعدادات الأعراض (Symptoms)
+        function addSymptomSetting() {
+            const val = document.getElementById('symptom-name-in').value.trim();
+            if(!val) return;
+            if(!window.clinicData.symptomsList) window.clinicData.symptomsList = [];
+            window.clinicData.symptomsList.push(val);
+            window.saveToFirebase();
+            renderSymptomsSettings();
+            populatePatientSelects();
+            document.getElementById('symptom-name-in').value = '';
+        }
+
+        function renderSymptomsSettings() {
+            const tb = document.getElementById('symptoms-settings-tbody');
+            if(!tb) return;
+            tb.innerHTML = '';
+            if(!window.clinicData.symptomsList) window.clinicData.symptomsList = [];
+            window.clinicData.symptomsList.forEach((sym, i) => {
+                tb.innerHTML += `<tr><td>${sym}</td><td><button onclick="deleteSymptom(${i})" class="btn btn-danger btn-sm py-0"><i class="fa-solid fa-trash"></i></button></td></tr>`;
+            });
+        }
+
+        function deleteSymptom(i) {
+            window.clinicData.symptomsList.splice(i, 1);
+            window.saveToFirebase();
+            renderSymptomsSettings();
+            populatePatientSelects();
+        }
+
+        // إعدادات مستويات الخطورة (Risks)
+        function addRiskSetting() {
+            const val = document.getElementById('risk-name-in').value.trim();
+            if(!val) return;
+            if(!window.clinicData.risksList) window.clinicData.risksList = [];
+            window.clinicData.risksList.push(val);
+            window.saveToFirebase();
+            renderRisksSettings();
+            populatePatientSelects();
+            document.getElementById('risk-name-in').value = '';
+        }
+
+        function renderRisksSettings() {
+            const tb = document.getElementById('risks-settings-tbody');
+            if(!tb) return;
+            tb.innerHTML = '';
+            if(!window.clinicData.risksList) window.clinicData.risksList = [];
+            window.clinicData.risksList.forEach((r, i) => {
+                tb.innerHTML += `<tr><td>${r}</td><td><button onclick="deleteRisk(${i})" class="btn btn-danger btn-sm py-0"><i class="fa-solid fa-trash"></i></button></td></tr>`;
+            });
+        }
+
+        function deleteRisk(i) {
+            window.clinicData.risksList.splice(i, 1);
+            window.saveToFirebase();
+            renderRisksSettings();
+            populatePatientSelects();
+        }
+
+        function populateRxPatients() {
+            const sel = document.getElementById('rx-patient-select');
+            if(!sel) return;
+            sel.innerHTML = '<option value="">اختر المريض...</option>';
+            [...new Set(getCombinedAllRecords().map(p => p.name))].forEach(name => {
+                sel.innerHTML += `<option value="${name}">${name}</option>`;
+            });
+
+            sel.onchange = function() {
+                document.getElementById('rx-out-name').innerText = this.value || '------------------';
+                document.getElementById('rx-out-date').innerText = getFormattedDateTime();
+            };
+
+            const diagInput = document.getElementById('rx-diag');
+            if(diagInput) {
+                diagInput.oninput = function() { document.getElementById('rx-out-diag').innerText = this.value || '---'; };
+            }
+        }
+
+        function populateRxDrugsSelect() {
+            const sel = document.getElementById('rx-drug-selector');
+            if(!sel) return;
+            sel.innerHTML = '<option value="">اختر دواء قلبي...</option>';
+            window.clinicData.drugs.forEach((d, i) => sel.innerHTML += `<option value="${i}">${d.name} - ${d.dose}</option>`);
+        }
+
+        function addSelectedDrugToRx() {
+            const sel = document.getElementById('rx-drug-selector');
+            if(!sel || sel.value === "") return;
+            const d = window.clinicData.drugs[sel.value];
+            window.activeRxDrugsList.push({ name: d.name, dose: d.dose });
+            renderActiveRxDrugsList();
+        }
+
+        function addCustomDrugToRx() {
+            const name = document.getElementById('custom-drug-name').value.trim();
+            const dose = document.getElementById('custom-drug-dose').value.trim();
+            if(!name) return;
+            window.activeRxDrugsList.push({ name, dose });
+            renderActiveRxDrugsList();
+            document.getElementById('custom-drug-name').value = '';
+            document.getElementById('custom-drug-dose').value = '';
+        }
+
+        function removeRxDrug(i) {
+            window.activeRxDrugsList.splice(i, 1);
+            renderActiveRxDrugsList();
+        }
+
+        function renderActiveRxDrugsList() {
+            const tb = document.getElementById('active-rx-drugs-list');
+            const out = document.getElementById('rx-out-drugs');
+            if(!tb) return;
+            tb.innerHTML = '';
+            let txt = '';
+            window.activeRxDrugsList.forEach((d, i) => {
+                txt += `- ${d.name} : ${d.dose}\n`;
+                tb.innerHTML += `<tr><td><strong>${d.name}</strong><br><small class="text-muted">${d.dose}</small></td><td class="text-center"><button onclick="removeRxDrug(${i})" class="btn btn-sm btn-outline-danger py-0"><i class="fa-solid fa-trash"></i></button></td></tr>`;
+            });
+            out.innerText = txt;
+        }
+
+        function saveAndPrintRx() {
+            const patientName = document.getElementById('rx-patient-select').value || 'مريض غير محدد';
+            const diag = document.getElementById('rx-diag').value;
+            const dateTime = getFormattedDateTime();
+
+            if (patientName !== 'مريض غير محدد') {
+                if(!window.clinicData.rxStore) window.clinicData.rxStore = {};
+                if(!window.clinicData.rxStore[patientName]) window.clinicData.rxStore[patientName] = [];
+                window.clinicData.rxStore[patientName].push({ date: dateTime, diag, drugs: [...window.activeRxDrugsList] });
+                window.saveToFirebase();
+            }
+            window.print();
+        }
+
+        function bindRxCustomizer() {
+            const hInput = document.getElementById('rx-header-text');
+            if(hInput) hInput.oninput = function() { document.getElementById('rx-out-header-text').innerText = this.value; document.getElementById('rx-out-signature').innerText = this.value; };
+            const fInput = document.getElementById('rx-footer-text');
+            if(fInput) fInput.oninput = function() { document.getElementById('rx-out-footer-text').innerText = this.value; };
+        }
+
+        function callNextPatient() {
+            const queueList = getClinicQueue();
+            const next = queueList.find(p => p.status === 'waiting');
+            if(!next) { alert("الطابور فارغ!"); return; }
+            queueList.forEach(p => { if(p.status === 'in') p.status = 'done'; });
+            next.status = 'in';
+            window.saveToFirebase();
+
+            try {
+                const speech = new SpeechSynthesisUtterance(`Patient ${next.name}, please enter`);
+                speech.lang = 'en-US';
+                window.speechSynthesis.speak(speech);
+            } catch(e) {}
+            renderAllUI();
+        }
+
+        function logout() { location.reload(); }
+    </script>
+</body>
+</html>
